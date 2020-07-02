@@ -17,7 +17,7 @@ using System.Threading.Tasks;
 using System.Web.Configuration;
 using System.Windows.Forms;
 
-namespace RunAsAdmin.Helper
+namespace RunAsAdmin.Core
 {
 
     /// <summary>
@@ -366,7 +366,7 @@ namespace RunAsAdmin.Helper
         }
         #endregion
 
-        #region Get a secure string
+        #region SecureString Helper
         public static SecureString GetSecureString(string password)
         {
             if (password == null)
@@ -379,6 +379,20 @@ namespace RunAsAdmin.Helper
 
             securePassword.MakeReadOnly();
             return securePassword;
+        }
+
+        public static string SecureStringToString(SecureString value)
+        {
+            IntPtr valuePtr = IntPtr.Zero;
+            try
+            {
+                valuePtr = Marshal.SecureStringToGlobalAllocUnicode(value);
+                return Marshal.PtrToStringUni(valuePtr);
+            }
+            finally
+            {
+                Marshal.ZeroFreeGlobalAllocUnicode(valuePtr);
+            }
         }
         #endregion
 

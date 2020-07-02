@@ -13,7 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace RunAsAdmin.Helper
+namespace RunAsAdmin.Core
 {
     public static class WM
     {
@@ -82,7 +82,5 @@ namespace RunAsAdmin.Helper
             return info;
         }
         #endregion
-
-
     }
 }
