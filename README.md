@@ -1,11 +1,13 @@
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/HendrikKoelbel/RunAsAdmin)
-![GitHub Releases](https://img.shields.io/github/downloads/HendrikKoelbel/RunAsAdmin/latest/total)
+﻿![GitHub release (latest by date)](https://img.shields.io/github/v/release/jp1640870-max/RunAsAdministrator)
+![GitHub Releases](https://img.shields.io/github/downloads/jp1640870-max/RunAsAdministrator/latest/total)
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 
-# RunAsAdmin
+# RunAsAdministrator
 
 A powerful Windows utility that enables administrators to start applications with elevated privileges while logged in as a standard user. Perfect for IT professionals managing workstations in enterprise environments.
+
+This is a **fork** of [HendrikKoelbel/RunAsAdmin](https://github.com/HendrikKoelbel/RunAsAdmin), hardened and renamed to **RunAsAdministrator**.
 
 ## Features
 
@@ -18,11 +20,11 @@ A powerful Windows utility that enables administrators to start applications wit
 - **🚀 UAC Integration**: Leverages Windows UAC for secure privilege elevation
 - **📝 Comprehensive Logging**: Detailed logging with Serilog and LiteDB for troubleshooting
 - **🎨 Modern UI**: Built with MahApps.Metro for a sleek, modern interface
-- **🔄 Auto-Update**: Automatic update checks via GitHub releases
 - **🖥️ Single-File Deployment**: Optimized for single-file publishing
 
 ## Getting Started
-You can easily download and run the program [here](https://github.com/HendrikKoelbel/RunAsAdmin/releases/latest)
+
+You can easily download and run the program [here](https://github.com/jp1640870-max/RunAsAdministrator/releases/latest)
 
 ### Prerequisites
 
@@ -40,26 +42,34 @@ You can easily download and run the program [here](https://github.com/HendrikKoe
 
 ### Installation
 
-1. Download the latest release from [Releases](https://github.com/HendrikKoelbel/RunAsAdmin/releases/latest)
+1. Download the latest release from [Releases](https://github.com/jp1640870-max/RunAsAdministrator/releases/latest)
 2. Extract the ZIP file to your desired location
-3. Run `RunAsAdmin.exe`
+3. Run `RunAsAdministrator.exe`
 
 **Note:** The application must be run from a local drive (not from a network share).
 
 ## How It Works
 
-1. **Launch the Application**: Start RunAsAdmin.exe with administrator privileges
+1. **Launch the Application**: Start RunAsAdministrator.exe with administrator privileges
 2. **Select Credentials**: Choose or enter domain/username and password
 3. **Select Program**: Click "Start Program with Admin Rights" and select the executable
 4. **Automatic Elevation**: The selected program runs with elevated privileges using the specified credentials
+
+## Security Hardening
+
+This fork removes several unsafe behaviors present in the original codebase. See [docs/MODIFICACIONES.md](docs/MODIFICACIONES.md) for the full breakdown.
+
+- No automatic updates from third-party repositories (updates are distributed by IT installers)
+- No hardcoded encryption keys for legacy data
+- No removal of the Mark-of-the-Web / SmartScreen protection
+- No arbitrary elevation to launch the tool itself
+- No forest-wide Active Directory user inventory on startup
 
 ## Built With
 
 ### Core Dependencies
 
 * **[UACHelper](https://github.com/falahati/UACHelper)** - UAC (User Account Control) management and detection
-* **[SimpleImpersonation](https://github.com/mj1856/SimpleImpersonation)** - User impersonation for .NET applications
-* **[Onova](https://github.com/Tyrrrz/Onova)** - Auto-update framework with GitHub integration
 * **[Config.Net.Json](https://github.com/aloneguid/config)** - Configuration management library
 * **[LiteDB](https://github.com/mbdavid/litedb)** - NoSQL document database for logging storage
 * **[Serilog.Sinks.LiteDB](https://github.com/serilog/serilog)** - Structured logging with LiteDB sink
@@ -67,14 +77,12 @@ You can easily download and run the program [here](https://github.com/HendrikKoe
 ### UI & Presentation
 
 * **[MahApps.Metro](https://github.com/MahApps/MahApps.Metro)** - Modern WPF UI framework
-* **[MahApps.Metro.IconPacks](https://github.com/MahApps/MahApps.Metro.IconPacks)** - Icon library for Metro-styled applications
 * **[ControlzEx](https://github.com/ControlzEx/ControlzEx)** - Shared controls for MahApps.Metro
 
 ### Utilities
 
 * **[Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json)** - High-performance JSON framework
 * **[TaskScheduler](https://github.com/dahall/TaskScheduler)** - Windows Task Scheduler wrapper
-* **[Trinet.Core.IO.Ntfs](https://github.com/RichardD2/NTFS-Streams)** - NTFS Alternate Data Streams support
 * **[Castle.Core](https://github.com/castleproject/Core)** - Core library for dynamic proxy generation
 
 ### Windows Integration
@@ -86,7 +94,7 @@ You can easily download and run the program [here](https://github.com/HendrikKoe
 
 ## Versioning
 
-For the versions available, see the [tags on this repository](https://github.com/HendrikKoelbel/RunAsAdmin/tags). 
+For the versions available, see the [tags on this repository](https://github.com/jp1640870-max/RunAsAdministrator/tags).
 
 ## Authors
 

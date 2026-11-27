@@ -1,4 +1,4 @@
-name: CI Build
+﻿name: CI Build
 
 on:
   push:
@@ -39,46 +39,46 @@ jobs:
           Write-Host "========================================" -ForegroundColor Cyan
 
       - name: Restore Dependencies
-        run: dotnet restore RunAsAdmin/RunAsAdmin.csproj
+        run: dotnet restore RunAsAdministrator/RunAsAdministrator.csproj
 
       - name: Build Debug
-        run: dotnet build RunAsAdmin/RunAsAdmin.csproj -c Debug --no-restore
+        run: dotnet build RunAsAdministrator/RunAsAdministrator.csproj -c Debug --no-restore
 
       - name: Publish Release (Single-File)
-        run: dotnet publish RunAsAdmin/RunAsAdmin.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+        run: dotnet publish RunAsAdministrator/RunAsAdministrator.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
 
       - name: Verify Build Artifacts
         shell: pwsh
         run: |
           Write-Host "Checking for build artifacts..." -ForegroundColor Yellow
 
-          $debugExe = "RunAsAdmin\bin\Debug\net8.0-windows\win-x64\RunAsAdmin.exe"
-          $publishExe = "RunAsAdmin\bin\Release\net8.0-windows\win-x64\publish\RunAsAdmin.exe"
+          $debugExe = "RunAsAdministrator\bin\Debug\net8.0-windows\win-x64\RunAsAdministrator.exe"
+          $publishExe = "RunAsAdministrator\bin\Release\net8.0-windows\win-x64\publish\RunAsAdministrator.exe"
 
           if (Test-Path $debugExe) {
             $debugSize = (Get-Item $debugExe).Length
             $debugSizeMB = [math]::Round($debugSize / 1MB, 2)
-            Write-Host "  ✓ Debug build successful: $debugExe ($debugSizeMB MB)" -ForegroundColor Green
+            Write-Host "  âœ“ Debug build successful: $debugExe ($debugSizeMB MB)" -ForegroundColor Green
           } else {
-            Write-Host "  ✗ Debug build failed: $debugExe not found" -ForegroundColor Red
+            Write-Host "  âœ— Debug build failed: $debugExe not found" -ForegroundColor Red
             exit 1
           }
 
           if (Test-Path $publishExe) {
             $releaseSize = (Get-Item $publishExe).Length
             $releaseSizeMB = [math]::Round($releaseSize / 1MB, 2)
-            Write-Host "  ✓ Release single-file publish successful: $publishExe ($releaseSizeMB MB)" -ForegroundColor Green
+            Write-Host "  âœ“ Release single-file publish successful: $publishExe ($releaseSizeMB MB)" -ForegroundColor Green
 
             # Check if any DLLs were created (should not be present for single-file)
-            $publishDir = "RunAsAdmin\bin\Release\net8.0-windows\win-x64\publish"
+            $publishDir = "RunAsAdministrator\bin\Release\net8.0-windows\win-x64\publish"
             $dllCount = (Get-ChildItem $publishDir -Filter "*.dll" -ErrorAction SilentlyContinue | Measure-Object).Count
             if ($dllCount -eq 0) {
-              Write-Host "  ✓ Single-file packaging verified (no DLLs)" -ForegroundColor Green
+              Write-Host "  âœ“ Single-file packaging verified (no DLLs)" -ForegroundColor Green
             } else {
-              Write-Host "  ⚠ Warning: Found $dllCount DLL(s) in publish directory" -ForegroundColor Yellow
+              Write-Host "  âš  Warning: Found $dllCount DLL(s) in publish directory" -ForegroundColor Yellow
             }
           } else {
-            Write-Host "  ✗ Release publish failed: $publishExe not found" -ForegroundColor Red
+            Write-Host "  âœ— Release publish failed: $publishExe not found" -ForegroundColor Red
             exit 1
           }
 
@@ -88,7 +88,7 @@ jobs:
         with:
           name: build-artifacts
           path: |
-            RunAsAdmin/bin/Release/net8.0-windows/win-x64/publish/RunAsAdmin.exe
+            RunAsAdministrator/bin/Release/net8.0-windows/win-x64/publish/RunAsAdministrator.exe
           retention-days: 7
           if-no-files-found: warn
 
@@ -102,9 +102,9 @@ jobs:
           Write-Host "========================================" -ForegroundColor Cyan
 
           if ($LASTEXITCODE -eq 0) {
-            Write-Host "✓ CI Build completed successfully" -ForegroundColor Green
+            Write-Host "âœ“ CI Build completed successfully" -ForegroundColor Green
           } else {
-            Write-Host "✗ CI Build failed" -ForegroundColor Red
+            Write-Host "âœ— CI Build failed" -ForegroundColor Red
           }
 
           Write-Host "========================================" -ForegroundColor Cyan
