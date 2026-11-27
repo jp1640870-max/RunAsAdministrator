@@ -1,0 +1,37 @@
+{
+  "_comment": "EJEMPLO de política firmada (feature B1/B3). NO se versiona la política real (policy/policy.json está en .gitignore). Despliegue en %ProgramData%\\RunAsAdministrator\\policy.json y fírmela con tools/sign-policy.ps1. El campo 'signature' debe generarse con la llave privada; aquí va vacío.",
+  "policyVersion": 1,
+  "policyId": "11111111-2222-3333-4444-555555555555",
+  "issuedBy": "DOMINIO\\admin.ti",
+  "issuedAt": "2026-01-15T10:00:00.0000000Z",
+  "apps": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Notepad",
+      "path": "C:\\Windows\\System32\\notepad.exe",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "argsRegex": "",
+      "users": [
+        "DOMINIO\\dev1",
+        "DOMINIO\\dev2"
+      ],
+      "compatFlag": "OK",
+      "grantedBy": "DOMINIO\\admin.ti",
+      "grantedAt": "2026-01-15T10:00:00.0000000Z"
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Docker CLI",
+      "path": "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "argsRegex": "^(run|ps|images|version)(\\s|$)(?![\\s\\S]*(?:-v|--volume)\\s+[A-Za-z]:\\\\)[\\s\\S]*$",
+      "users": [
+        "DOMINIO\\dev1"
+      ],
+      "compatFlag": "OK",
+      "grantedBy": "DOMINIO\\admin.ti",
+      "grantedAt": "2026-01-15T10:05:00.0000000Z"
+    }
+  ],
+  "signature": ""
+}

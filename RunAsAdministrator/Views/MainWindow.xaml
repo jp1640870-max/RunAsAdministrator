@@ -1,0 +1,58 @@
+﻿<Controls:MetroWindow x:Class="RunAsAdministrator.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:Controls="http://metro.mahapps.com/winfx/xaml/controls"
+        xmlns:local="clr-namespace:RunAsAdministrator"
+        mc:Ignorable="d"
+        Title="RunAsAdministrator" Height="560" Width="900" SizeToContent="Manual"
+        WindowStartupLocation="CenterScreen"
+        NonActiveBorderBrush="{DynamicResource MahApps.Brushes.Accent}"
+        NonActiveWindowTitleBrush="{DynamicResource MahApps.Brushes.Accent}" ContentRendered="MetroWindow_ContentRendered" Closing="MetroWindow_Closing">
+        <Controls:MetroWindow.RightWindowCommands>
+            <Controls:WindowCommands>
+                <Button x:Name="PolicyButton" Content="Policy" Click="PolicyButton_Click"/>
+                <Button x:Name="AuditButton" Content="Audit" Click="AuditButton_Click"/>
+                <ToggleButton x:Name="SettingsButton" Content="Settings" Click="SettingsButton_OnClick"/>
+            </Controls:WindowCommands>
+        </Controls:MetroWindow.RightWindowCommands>
+    <Controls:MetroWindow.ContextMenu>
+        <ContextMenu>
+            <MenuItem Header="View Log" x:Name="ViewLogMenuItem" MenuItem.Click="ViewLogMenuItem_Click"/>
+        </ContextMenu>
+    </Controls:MetroWindow.ContextMenu>
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Label Grid.Row="0" x:Name="UserRightsInfoLabel" HorizontalAlignment="Center"/>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0 4 0 6">
+            <TextBlock Text="Política:" FontWeight="Bold" VerticalAlignment="Center" Margin="0 0 6 0"/>
+            <TextBlock x:Name="PolicyStatusText" VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <DataGrid Grid.Row="2" x:Name="AppsGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                  SelectionMode="Single" HeadersVisibility="Column">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="Sel" Binding="{Binding IsSelected, Mode=TwoWay}" Width="45"/>
+                <DataGridTextColumn Header="Aplicación" Binding="{Binding Name}" Width="160" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Ruta" Binding="{Binding Path}" Width="300" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Usuarios" Binding="{Binding UsersText}" Width="170" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Compat" Binding="{Binding CompatDisplay}" Width="120" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Argumentos" Binding="{Binding Args, Mode=TwoWay}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0 8 0 0" HorizontalAlignment="Center">
+            <Button x:Name="LaunchSelectedButton" Content="Lanzar seleccionadas (prueba)" Click="LaunchSelectedButton_Click" Margin="0 0 6 0" FontWeight="Bold"/>
+            <Button x:Name="RefreshButton" Content="Recargar" Click="RefreshButton_Click" Margin="0 0 6 0"/>
+            <Button x:Name="ViewLogButton" Content="Ver log" Click="ViewLogButton_Click"/>
+        </StackPanel>
+    </Grid>
+</Controls:MetroWindow>

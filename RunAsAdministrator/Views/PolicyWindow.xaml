@@ -1,0 +1,122 @@
+<Controls:MetroWindow x:Class="RunAsAdministrator.Views.PolicyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:Controls="http://metro.mahapps.com/winfx/xaml/controls"
+        xmlns:local="clr-namespace:RunAsAdministrator"
+        mc:Ignorable="d"
+        Title="Policy - Whitelist de elevación" Height="760" Width="940"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize"
+        NonActiveBorderBrush="{DynamicResource MahApps.Brushes.Accent}"
+        NonActiveWindowTitleBrush="{DynamicResource MahApps.Brushes.Accent}">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0 0 0 8">
+            <TextBlock Text="Política firmada (B3):" FontWeight="Bold" VerticalAlignment="Center" Margin="0 0 6 0"/>
+            <TextBlock x:Name="PolicyStatusText" VerticalAlignment="Center" Text="Cargando..."/>
+        </StackPanel>
+
+        <DataGrid Grid.Row="1" x:Name="AppsGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                  SelectionMode="Single" SelectionChanged="AppsGrid_SelectionChanged"
+                  HeadersVisibility="Column" IsReadOnly="True" Margin="0 0 0 8">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nombre" Binding="{Binding Name}" Width="150"/>
+                <DataGridTextColumn Header="Ruta" Binding="{Binding Path}" Width="300"/>
+                <DataGridTextColumn Header="argsRegex" Binding="{Binding ArgsRegex}" Width="160"/>
+                <DataGridTextColumn Header="Usuarios" Binding="{Binding UsersText}" Width="180"/>
+                <DataGridTextColumn Header="Compat" Binding="{Binding CompatDisplay}" Width="110"/>
+                <DataGridTextColumn Header="GrantedBy" Binding="{Binding GrantedBy}" Width="140"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="2" Margin="0 4 0 4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Nombre:" VerticalAlignment="Center" Margin="0 0 6 4" Width="90"/>
+            <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameTextBox" Margin="0 0 6 4"/>
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Ruta:" VerticalAlignment="Center" Margin="0 0 6 4"/>
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="PathTextBox" Margin="0 0 6 4"/>
+            <Button Grid.Row="1" Grid.Column="2" x:Name="BrowseButton" Content="Examinar..." Click="BrowseButton_Click" Margin="0 0 0 4"/>
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="SHA256:" VerticalAlignment="Center" Margin="0 0 6 4"/>
+            <TextBox Grid.Row="2" Grid.Column="1" x:Name="Sha256TextBox" Margin="0 0 6 4"/>
+            <Button Grid.Row="2" Grid.Column="2" x:Name="CalcHashButton" Content="Calcular hash" Click="CalcHashButton_Click" Margin="0 0 0 4"/>
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="argsRegex:" VerticalAlignment="Center" Margin="0 0 6 4"/>
+            <TextBox Grid.Row="3" Grid.Column="1" x:Name="ArgsRegexTextBox" Margin="0 0 6 4" ToolTip="Full-match de argumentos. Vacío = sin args. Ej docker: ^(?!.*(?:-v|--volume)\s).*$"/>
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Usuarios:" VerticalAlignment="Center" Margin="0 0 6 4"/>
+            <TextBox Grid.Row="4" Grid.Column="1" x:Name="UsersTextBox" Margin="0 0 6 4" ToolTip="Separados por ';'. Ej: DOM\dev1; DOM\dev2"/>
+
+            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0 4 0 0">
+                <CheckBox x:Name="CompatCheckBox" Content="NO COMPATIBLE" VerticalAlignment="Center" Margin="0 0 16 0"/>
+                <Button x:Name="AddButton" Content="Agregar nueva" Click="AddButton_Click" Margin="0 0 6 0"/>
+                <Button x:Name="ApplyButton" Content="Aplicar cambios" Click="ApplyButton_Click" Margin="0 0 6 0"/>
+                <Button x:Name="RemoveButton" Content="Eliminar" Click="RemoveButton_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0 6 0 6">
+            <Button x:Name="SignSaveButton" Content="Firmar y guardar (Sign &amp; Save)" Click="SignSaveButton_Click" Margin="0 0 6 0" FontWeight="Bold"/>
+            <Button x:Name="ReloadButton" Content="Recargar" Click="ReloadButton_Click" Margin="0 0 6 0"/>
+            <Button x:Name="AuditButton" Content="Auditoría..." Click="AuditButton_Click" Margin="0 0 6 0"/>
+            <Button x:Name="GenKeyButton" Content="Generar par de llaves" Click="GenKeyButton_Click" Margin="0 0 6 0" ToolTip="Genera el par RSA en esta máquina (llave privada protegida con DPAPI) y reescribe PolicyPublicKey.cs"/>
+        </StackPanel>
+
+        <Expander Grid.Row="4" Header="Servicio / Credenciales de elevación" IsExpanded="False">
+            <Grid Margin="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Dominio:" VerticalAlignment="Center" Margin="0 0 6 4" Width="90"/>
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="CredDomainTextBox" Margin="0 0 6 4"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Usuario:" VerticalAlignment="Center" Margin="0 0 6 4"/>
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="CredUserTextBox" Margin="0 0 6 4"/>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Contraseña:" VerticalAlignment="Center" Margin="0 0 6 4"/>
+                <PasswordBox Grid.Row="2" Grid.Column="1" x:Name="CredPasswordBox" Margin="0 0 6 4"/>
+                <Button Grid.Row="2" Grid.Column="2" x:Name="SaveCredButton" Content="Guardar credenciales" Click="SaveCredButton_Click" Margin="0 0 0 4"/>
+
+                <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0 4 0 0">
+                    <Button x:Name="InstallServiceButton" Content="Instalar servicio" Click="InstallServiceButton_Click" Margin="0 0 6 0"/>
+                    <Button x:Name="UninstallServiceButton" Content="Desinstalar servicio" Click="UninstallServiceButton_Click" Margin="0 0 6 0"/>
+                    <Button x:Name="StartServiceButton" Content="Iniciar" Click="StartServiceButton_Click" Margin="0 0 6 0"/>
+                    <Button x:Name="StopServiceButton" Content="Detener" Click="StopServiceButton_Click"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" x:Name="ServiceStatusText" Margin="0 6 0 0" TextWrapping="Wrap"/>
+            </Grid>
+        </Expander>
+    </Grid>
+</Controls:MetroWindow>
