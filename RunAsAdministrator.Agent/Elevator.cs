@@ -16,14 +16,14 @@ namespace RunAsAdministrator.Core
     {
         /// <summary>
         /// Eleva una app por su appId. Devuelve true si se lanzó.
-        /// caller = cuenta del operador (DOMAIN\user) que dispara.
+        /// callerSid = SID del operador (S-1-5-21-...).
         /// </summary>
-        public static bool TryElevateById(string appId, string args, string caller, out string reason)
+        public static bool TryElevateById(string appId, string args, string callerSid, out string reason)
         {
             reason = string.Empty;
 
             // 1. Cargar política verificando firma (B3)
-            if (!PolicyStore.TryLoadVerified(out PolicyDocument doc, out string polReason))
+            if (!PolicyReader.TryLoadVerified(out PolicyDocument doc, out string polReason))
             {
                 reason = "Política inválida: " + polReason;
                 Telemetry.Record("deny_policy", appId, string.Empty, caller, args, polReason);
@@ -42,7 +42,7 @@ namespace RunAsAdministrator.Core
         }
 
         /// <summary>Valida (B2) y lanza una app ya resolvida de la política.</summary>
-        public static bool ElevateApp(PolicyApp app, string args, string caller, out string reason)
+        public static bool ElevateApp(PolicyApp app, string args, string callerSid, out string reason)
         {
             reason = string.Empty;
 
@@ -55,7 +55,7 @@ namespace RunAsAdministrator.Core
             }
 
             // 2. Validación B2 (ruta, hash, args, usuario)
-            ValidationResult vr = PolicyValidator.Validate(app, args, caller);
+            ValidationResult vr = PolicyValidator.Validate(app, args, callerSid);
             if (!vr.Allowed)
             {
                 Telemetry.Record(vr.TelemetryAction, app.Id, app.Name, caller, args, vr.Reason);
@@ -81,7 +81,7 @@ namespace RunAsAdministrator.Core
                     LoadUserProfile = true
                 };
 
-                GlobalVars.Loggi.Information("Elevando {App} ({Path}) como {Domain}\\{User} para {Caller}", app.Name, app.Path, dom, user, caller);
+                AppLog.Logger.Information("Elevando {App} ({Path}) como {Domain}\\{User} para {Caller}", app.Name, app.Path, dom, user, caller);
 
                 // Lanzar puenteando IFEO para evitar recursión (ver IfeoHelper).
                 Process p = IfeoHelper.LaunchBypassingIfeo(app.Path, args ?? string.Empty, template, out string launchError);

@@ -23,7 +23,7 @@ namespace RunAsAdministrator.Views
         {
             try
             {
-                if (PolicyStore.TryLoadVerified(out PolicyDocument doc, out string reason))
+                if (PolicyReader.TryLoadVerified(out PolicyDocument doc, out string reason))
                 {
                     AssignmentsGrid.ItemsSource = doc.Apps.Select(a => new
                     {
@@ -91,7 +91,7 @@ namespace RunAsAdministrator.Views
 
                 var sb = new StringBuilder();
                 sb.AppendLine("Tipo,Nombre,Path/Detalle,Usuarios,OtorgadoPor/Accion,Fecha");
-                if (PolicyStore.TryLoadVerified(out PolicyDocument doc, out _))
+                if (PolicyReader.TryLoadVerified(out PolicyDocument doc, out _))
                 {
                     foreach (var a in doc.Apps)
                         sb.AppendLine($"POLICY,\"{Esc(a.Name)}\",\"{Esc(a.Path)}\",\"{Esc(string.Join("; ", a.Users ?? new List<string>()))}\",\"{Esc(a.GrantedBy)}\",\"{Esc(a.GrantedAt)}\"");

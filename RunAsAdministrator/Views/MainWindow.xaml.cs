@@ -71,7 +71,7 @@ namespace RunAsAdministrator.Views
             try
             {
                 _rows.Clear();
-                if (PolicyStore.TryLoadVerified(out PolicyDocument doc, out string reason))
+                if (PolicyReader.TryLoadVerified(out PolicyDocument doc, out string reason))
                 {
                     foreach (var app in doc.Apps) _rows.Add(new PolicyRow(app));
                     PolicyStatusText.Text = $"VÁLIDA ✓ ({doc.Apps.Count} apps, issuedBy {doc.IssuedBy})";

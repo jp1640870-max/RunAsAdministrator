@@ -22,7 +22,7 @@ namespace RunAsAdministrator.Core
     ///   1. Ruta inmutable real (bajo Program Files / System32, sin symlink a zona escribible)
     ///   2. SHA-256 del binario == sha256 de la política
     ///   3. Argumentos full-match contra argsRegex
-    ///   4. Usuario (SID) ∈ users[]
+    ///   4. Usuario (SID) autorizado
     /// (La firma de la política ya se verificó al cargarla - B3.)
     /// </summary>
     public static class PolicyValidator
@@ -37,7 +37,10 @@ namespace RunAsAdministrator.Core
             Environment.GetFolderPath(Environment.SpecialFolder.System)
         }.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-        public static ValidationResult Validate(PolicyApp app, string args, string callerAccount)
+        /// <summary>
+        /// Valida una aplicación usando la identidad del llamador.
+        /// </summary>
+        public static ValidationResult Validate(PolicyApp app, string args, string callerSid)
         {
             // 1. Ruta inmutable
             if (!IsPathImmutable(app.Path, out string pathReason))
@@ -57,8 +60,8 @@ namespace RunAsAdministrator.Core
                 return new ValidationResult { Allowed = false, Reason = $"Argumentos no permitidos: {argsReason}", TelemetryAction = "deny_args" };
             }
 
-            // 4. Usuario autorizado
-            if (!VerifyUser(app.Users, callerAccount, out string userReason))
+            // 4. Usuario autorizado (usando SID)
+            if (!VerifyUserSid(app.Users, callerSid, out string userReason))
             {
                 return new ValidationResult { Allowed = false, Reason = $"Usuario no autorizado: {userReason}", TelemetryAction = "deny_user" };
             }
@@ -158,11 +161,9 @@ namespace RunAsAdministrator.Core
         }
 
         /// <summary>
-        /// El usuario (cuenta DOMAIN\user o user) debe estar en la lista autorizada.
-        /// Si la entrada de users[] incluye dominio, se exige coincidencia COMPLETA
-        /// (evita que "OTRO\dev1" case con "DOMINIO\dev1"); si no, se compara por nombre.
+        /// El usuario (SID) debe estar en la lista autorizada.
         /// </summary>
-        public static bool VerifyUser(List<string> allowedUsers, string callerAccount, out string reason)
+        public static bool VerifyUserSid(List<string> allowedUsers, string callerSid, out string reason)
         {
             reason = string.Empty;
             if (allowedUsers == null || allowedUsers.Count == 0)
@@ -170,31 +171,44 @@ namespace RunAsAdministrator.Core
                 reason = "la app no tiene usuarios autorizados (users[] vacío)";
                 return false;
             }
-            if (string.IsNullOrWhiteSpace(callerAccount))
+            if (string.IsNullOrWhiteSpace(callerSid))
             {
-                reason = "cuenta del operador desconocida";
+                reason = "SID del operador desconocido";
                 return false;
             }
 
-            string callerShort = callerAccount.Contains('\\') ? callerAccount.Split('\\').Last() : callerAccount;
             foreach (string allowed in allowedUsers)
             {
                 if (string.IsNullOrWhiteSpace(allowed)) continue;
 
-                if (allowed.Contains('\\'))
+                // Si el string comienza con S-1-5-, consideramos que es un SID directo
+                if (allowed.StartsWith("S-1-5-", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Entrada con dominio: exigir coincidencia completa.
-                    if (string.Equals(callerAccount, allowed, StringComparison.OrdinalIgnoreCase))
+                    // Comparar SID directamente
+                    if (string.Equals(callerSid, allowed, StringComparison.OrdinalIgnoreCase))
                         return true;
                 }
                 else
                 {
-                    // Entrada sin dominio: comparar solo por nombre de cuenta.
-                    if (string.Equals(callerShort, allowed, StringComparison.OrdinalIgnoreCase))
-                        return true;
+                    // Para compatibilidad: tratar como cuenta de dominio o local
+                    // En la práctica esto es raro en políticas nuevas, pero se mantiene 
+                    // compatibilidad con nombres anteriores si se traducen correctamente.
+                    try
+                    {
+                        var account = new NTAccount(allowed);
+                        string resolvedSid = account.Translate(typeof(SecurityIdentifier)).Value;
+                        if (string.Equals(callerSid, resolvedSid, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                    }
+                    catch
+                    {
+                        // Si no se puede traducir la cuenta a SID, seguimos con otra entrada
+                        continue;
+                    }
                 }
             }
-            reason = $"'{callerAccount}' no está en users[]";
+
+            reason = $"'{callerSid}' no está en users[]";
             return false;
         }
     }

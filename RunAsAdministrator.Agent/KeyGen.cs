@@ -46,7 +46,7 @@ namespace RunAsAdministrator.Core
                 }
             }
 
-            GlobalVars.Loggi.Information("Par de llaves generado. Clave pública embebida actualizada: {Path}", rewrittenPath ?? "(no reescrita - recompile manualmente)");
+            AppLog.Logger.Information("Par de llaves generado. Clave pública embebida actualizada: {Path}", rewrittenPath ?? "(no reescrita - recompile manualmente)");
             return pub;
         }
 

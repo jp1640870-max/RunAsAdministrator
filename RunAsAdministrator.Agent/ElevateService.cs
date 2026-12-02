@@ -1,5 +1,6 @@
 using System;
 using System.ServiceProcess;
+using RunAsAdministrator.Core;
 
 namespace RunAsAdministrator.Service
 {
@@ -24,13 +25,13 @@ namespace RunAsAdministrator.Service
             // las ACLs si el instalador no las aplicó o si un archivo antiguo
             // conserva una DACL amplia. Si no se puede asegurar, no se inicia.
             Core.ProtectedPaths.EnsureDirectories();
-            GlobalVars.Loggi.Information("Servicio RunAsAdministrator iniciado");
+            AppLog.Logger.Information("Servicio RunAsAdministrator iniciado");
             PipeServer.Start();
         }
 
         protected override void OnStop()
         {
-            GlobalVars.Loggi.Information("Servicio RunAsAdministrator detenido");
+            AppLog.Logger.Information("Servicio RunAsAdministrator detenido");
             PipeServer.Stop();
         }
     }

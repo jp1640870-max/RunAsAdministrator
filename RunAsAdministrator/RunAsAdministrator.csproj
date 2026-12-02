@@ -25,6 +25,12 @@
     <Product>RunAsAdministrator</Product>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\RunAsAdministrator.Contracts\RunAsAdministrator.Contracts.csproj" />
+    <ProjectReference Include="..\RunAsAdministrator.Core\RunAsAdministrator.Core.csproj" />
+    <ProjectReference Include="..\RunAsAdministrator.Agent\RunAsAdministrator.Agent.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Castle.Core">
       <Version>5.2.1</Version>
     </PackageReference>

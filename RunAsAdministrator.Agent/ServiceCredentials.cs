@@ -15,7 +15,7 @@ namespace RunAsAdministrator.Core
     {
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("RunAsAdmin_Service_Cred_v1");
 
-        public static bool Exists => File.Exists(GlobalVars.ServiceCredentialsPath);
+        public static bool Exists => File.Exists(AppPaths.ServiceCredentialsPath);
 
         public static void Save(string domain, string username, string password)
         {
@@ -25,9 +25,9 @@ namespace RunAsAdministrator.Core
             byte[] raw = Encoding.UTF8.GetBytes(payload);
             byte[] protectedBytes = ProtectedData.Protect(raw, Entropy, DataProtectionScope.LocalMachine);
             // Cerrar una ACL heredada ANTES de sobrescribir el secreto.
-            ProtectedPaths.HardenFile(GlobalVars.ServiceCredentialsPath, allowUsersRead: false);
-            File.WriteAllBytes(GlobalVars.ServiceCredentialsPath, protectedBytes);
-            ProtectedPaths.HardenFile(GlobalVars.ServiceCredentialsPath, allowUsersRead: false);
+            ProtectedPaths.HardenFile(AppPaths.ServiceCredentialsPath, allowUsersRead: false);
+            File.WriteAllBytes(AppPaths.ServiceCredentialsPath, protectedBytes);
+            ProtectedPaths.HardenFile(AppPaths.ServiceCredentialsPath, allowUsersRead: false);
         }
 
         public static bool TryLoad(out string domain, out string username, out SecureString password, out string reason)
@@ -36,8 +36,8 @@ namespace RunAsAdministrator.Core
             try
             {
                 if (!Exists) { reason = "No hay credenciales de servicio configuradas."; return false; }
-                ProtectedPaths.HardenFile(GlobalVars.ServiceCredentialsPath, allowUsersRead: false);
-                byte[] protectedBytes = File.ReadAllBytes(GlobalVars.ServiceCredentialsPath);
+                ProtectedPaths.HardenFile(AppPaths.ServiceCredentialsPath, allowUsersRead: false);
+                byte[] protectedBytes = File.ReadAllBytes(AppPaths.ServiceCredentialsPath);
                 byte[] raw = ProtectedData.Unprotect(protectedBytes, Entropy, DataProtectionScope.LocalMachine);
                 string[] parts = Encoding.UTF8.GetString(raw).Split('\u0001');
                 if (parts.Length != 3) { reason = "Formato de credenciales inválido."; return false; }
