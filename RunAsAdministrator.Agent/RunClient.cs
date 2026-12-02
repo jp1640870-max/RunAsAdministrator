@@ -1,15 +1,17 @@
 using System;
+using System.IO;
 using System.IO.Pipes;
-using System.Text;
-using System.Threading.Tasks;
+using System.Text.Json;
+using System.Threading;
 using RunAsAdministrator.Contracts;
+using RunAsAdministrator.Service;
 
 namespace RunAsAdministrator.Client
 {
     /// <summary>
     /// Cliente mínimo que habla con el servicio por named pipe. Usado por:
-    ///  - Modo CLI:   RunAsAdministrator.exe --run <appId> [args]   (dev, sin UI)
-    ///  - Modo shim:  RunAsAdministrator.exe --shim <path.exe> [args]  (IFEO)
+    ///  - Modo CLI:   RunAsAdministrator.exe --run &lt;appId&gt; [args]   (dev, sin UI)
+    ///  - Modo shim:  RunAsAdministrator.exe --shim &lt;path.exe&gt; [args]  (IFEO)
     /// El cliente NO valida nada (eso lo hace el servicio, que es la única fuente
     /// de confianza y conoce la identidad real del operador por impersonación).
     /// </summary>
@@ -28,16 +30,15 @@ namespace RunAsAdministrator.Client
         /// </summary>
         public static int RunByPath(string exePath, string args)
         {
-            // Resolver path -> appId usando la política verificada
-            if (!Core.PolicyReader.TryLoadVerified(out Core.PolicyDocument doc, out string polReason))
+            if (!Core.PolicyReader.TryLoadVerified(out PolicyDocument doc, out string polReason))
             {
                 Console.Error.WriteLine("Política inválida: " + polReason);
                 return 1;
             }
 
-            string full = System.IO.Path.GetFullPath(exePath ?? string.Empty);
-            Core.PolicyApp match = doc.Apps.Find(a =>
-                string.Equals(System.IO.Path.GetFullPath(a.Path), full, StringComparison.OrdinalIgnoreCase));
+            string full = Path.GetFullPath(exePath ?? string.Empty);
+            PolicyApp match = doc.Apps.Find(a =>
+                string.Equals(Path.GetFullPath(a.Path), full, StringComparison.OrdinalIgnoreCase));
 
             if (match == null)
             {
@@ -52,44 +53,29 @@ namespace RunAsAdministrator.Client
         {
             try
             {
-                using (var pipe = new NamedPipeClientStream(".", PipeNames.ElevationPipe, PipeDirection.InOut))
+                using (var pipe = new NamedPipeClientStream(".", PipeNames.ElevationPipe, PipeDirection.InOut, PipeOptions.Asynchronous))
                 {
                     pipe.Connect(IpcLimits.ConnectionTimeoutMs);
 
                     var request = new ElevationRequest { AppId = appId, Args = args ?? string.Empty };
                     var envelope = IpcEnvelope.CreateRequest("elevate", request);
-                    string json = System.Text.Json.JsonSerializer.Serialize(envelope);
+                    string json = JsonSerializer.Serialize(envelope);
 
-                    // Enviar petición
-                    byte[] payload = Encoding.UTF8.GetBytes(json);
-                    byte[] len = BitConverter.GetBytes(payload.Length);
-                    pipe.Write(len, 0, len.Length);
-                    if (payload.Length > 0) 
-                        pipe.Write(payload, 0, payload.Length);
-                    pipe.Flush();
+                    FrameProtocol.WriteFrameAsync(pipe, json, CancellationToken.None).GetAwaiter().GetResult();
+                    string responseJson = FrameProtocol.ReadFrameAsync(pipe, IpcLimits.ElevationMaxMessageSize, CancellationToken.None)
+                        .GetAwaiter().GetResult();
 
-                    // Recibir respuesta
-                    byte[] lenBuf = new byte[4];
-                    int read = pipe.Read(lenBuf, 0, lenBuf.Length);
-                    if (read <= 0) return 1;
+                    var response = string.IsNullOrEmpty(responseJson)
+                        ? null
+                        : JsonSerializer.Deserialize<PipeResponse>(responseJson);
 
-                    int len = BitConverter.ToInt32(lenBuf, 0);
-                    if (len < 0 || len > IpcLimits.ElevationMaxMessageSize) return 1;
-                    
-                    byte[] responsePayload = new byte[len];
-                    read = pipe.Read(responsePayload, 0, responsePayload.Length);
-                    if (read <= 0) return 1;
-
-                    string respJson = Encoding.UTF8.GetString(responsePayload);
-                    var resp = System.Text.Json.JsonSerializer.Deserialize<PipeResponse>(respJson);
-
-                    if (resp != null && resp.Ok)
+                    if (response != null && response.Ok)
                     {
-                        Console.WriteLine($"Elevado OK: {resp.AppName} ({appId})");
+                        Console.WriteLine($"Elevado OK: {response.AppName} ({appId})");
                         return 0;
                     }
-                    
-                    Console.Error.WriteLine("Denegado: " + (resp?.Reason ?? "sin respuesta"));
+
+                    Console.Error.WriteLine("Denegado: " + (response?.Reason ?? "sin respuesta"));
                     return 1;
                 }
             }

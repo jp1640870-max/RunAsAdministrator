@@ -1,8 +1,8 @@
 using System;
-using System.IO;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using RunAsAdministrator.Contracts;
@@ -15,8 +15,8 @@ namespace RunAsAdministrator.Service
     /// </summary>
     public static class ElevationPipeServer
     {
-        private static CancellationTokenSource? _cts;
-        private static SemaphoreSlim? _semaphore;
+        private static CancellationTokenSource _cts;
+        private static SemaphoreSlim _semaphore;
 
         public static void Start()
         {
@@ -47,42 +47,57 @@ namespace RunAsAdministrator.Service
                         0,
                         CreatePipeSecurity()))
                     {
-                        // Esperar conexión con timeout
                         var connectTask = server.WaitForConnectionAsync(token);
                         var timeoutTask = Task.Delay(IpcLimits.ConnectionTimeoutMs, token);
-                        
+
                         if (await Task.WhenAny(connectTask, timeoutTask) == timeoutTask)
                         {
-                            continue; // Timeout de conexión
-                        }
-                        
-                        await connectTask;
-                        
-                        // Limitar concurrencia
-                        if (!await _semaphore.WaitAsync(0, token))
-                        {
-                            // Rechazar conexión si se alcanzó el límite
-                            var errorResponse = IpcEnvelope.CreateError(string.Empty, IpcErrorCode.Busy, "Máximo de conexiones concurrentes alcanzado");
-                            await FrameProtocol.WriteFrameAsync(server, 
-                                System.Text.Json.JsonSerializer.Serialize(errorResponse), token);
                             continue;
                         }
-                        
+
+                        await connectTask;
+
+                        if (!await _semaphore.WaitAsync(0, token))
+                        {
+                            var busy = IpcEnvelope.CreateError(string.Empty, IpcErrorCode.Busy, "Máximo de conexiones concurrentes alcanzado");
+                            await FrameProtocol.WriteFrameAsync(server, JsonSerializer.Serialize(busy), token);
+                            continue;
+                        }
+
                         try
                         {
-                            string? requestJson = await FrameProtocol.ReadFrameAsync(server, IpcLimits.ElevationMaxMessageSize, token);
-                            
+                            string requestJson = await FrameProtocol.ReadFrameAsync(server, IpcLimits.ElevationMaxMessageSize, token);
                             if (string.IsNullOrEmpty(requestJson))
+                            {
                                 continue;
-                                
-                            // Identidad REAL del operador vía impersonación
-                            string caller = GetCallerIdentity(server);
-                            
-                            var elevationRequest = System.Text.Json.JsonSerializer.Deserialize<ElevationRequest>(requestJson) ?? 
-                                new ElevationRequest();
-                            
+                            }
+
+                            string callerSid = GetCallerSid(server);
+
+                            var envelope = JsonSerializer.Deserialize<IpcEnvelope>(requestJson);
+                            if (envelope == null || !string.Equals(envelope.Operation, "elevate", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var invalid = IpcEnvelope.CreateError(envelope?.RequestId ?? string.Empty, IpcErrorCode.InvalidRequest, "Operación inválida");
+                                await FrameProtocol.WriteFrameAsync(server, JsonSerializer.Serialize(invalid), token);
+                                continue;
+                            }
+
+                            ElevationRequest elevationRequest;
+                            try
+                            {
+                                elevationRequest = envelope.Payload.ValueKind == JsonValueKind.Undefined
+                                    ? new ElevationRequest()
+                                    : JsonSerializer.Deserialize<ElevationRequest>(envelope.Payload.GetRawText()) ?? new ElevationRequest();
+                            }
+                            catch
+                            {
+                                var invalid = IpcEnvelope.CreateError(envelope.RequestId, IpcErrorCode.InvalidRequest, "Payload inválido");
+                                await FrameProtocol.WriteFrameAsync(server, JsonSerializer.Serialize(invalid), token);
+                                continue;
+                            }
+
                             PipeResponse response;
-                            if (string.IsNullOrWhiteSpace(caller))
+                            if (string.IsNullOrWhiteSpace(callerSid))
                             {
                                 response = new PipeResponse
                                 {
@@ -91,15 +106,23 @@ namespace RunAsAdministrator.Service
                                     AppId = elevationRequest.AppId
                                 };
                             }
+                            else if (string.IsNullOrWhiteSpace(elevationRequest.AppId)
+                                     || elevationRequest.AppId.Length > IpcLimits.MaxAppIdLength
+                                     || (elevationRequest.Args ?? string.Empty).Length > IpcLimits.MaxArgsLength)
+                            {
+                                response = new PipeResponse
+                                {
+                                    Ok = false,
+                                    Reason = "Solicitud fuera de los límites permitidos.",
+                                    AppId = elevationRequest.AppId
+                                };
+                            }
                             else
                             {
-                                // Usar solo el identificador de llamada obtenido mediante impersonación;
-                                // no se acepta el campo caller del cliente como autenticación.
-                                response = HandleElevation(elevationRequest, caller);
+                                response = HandleElevation(elevationRequest, callerSid);
                             }
 
-                            var jsonResponse = System.Text.Json.JsonSerializer.Serialize(response);
-                            await FrameProtocol.WriteFrameAsync(server, jsonResponse, token);
+                            await FrameProtocol.WriteFrameAsync(server, JsonSerializer.Serialize(response), token);
                         }
                         finally
                         {
@@ -107,7 +130,10 @@ namespace RunAsAdministrator.Service
                         }
                     }
                 }
-                catch (OperationCanceledException) { /* shutdown */ }
+                catch (OperationCanceledException)
+                {
+                    // shutdown
+                }
                 catch (Exception ex)
                 {
                     AppLog.Logger.Error(ex, "Error en ElevationPipeServer: {Message}", ex.Message);
@@ -116,23 +142,18 @@ namespace RunAsAdministrator.Service
             }
         }
 
-        private static PipeResponse HandleElevation(ElevationRequest request, string caller)
+        private static PipeResponse HandleElevation(ElevationRequest request, string callerSid)
         {
-            bool ok = Core.Elevator.TryElevateById(request.AppId, request.Args, caller, out string reason);
+            bool ok = Core.Elevator.TryElevateById(request.AppId, request.Args, callerSid, out string reason);
             return new PipeResponse
             {
                 Ok = ok,
                 Reason = reason,
                 AppId = request.AppId,
-                AppName = string.Empty // Se completará en la lógica de elevación
+                AppName = string.Empty
             };
         }
 
-        /// <summary>
-        /// ACL del pipe: SYSTEM y administradores con control total; usuarios
-        /// autenticados con lectura/escritura para poder CONECTAR (los devs no son
-        /// admin). No se concede CreateNewInstance a los usuarios.
-        /// </summary>
         private static PipeSecurity CreatePipeSecurity()
         {
             var security = new PipeSecurity();
@@ -148,19 +169,19 @@ namespace RunAsAdministrator.Service
             return security;
         }
 
-        private static string GetCallerIdentity(NamedPipeServerStream server)
+        private static string GetCallerSid(NamedPipeServerStream server)
         {
             try
             {
-                string result = string.Empty;
+                string sid = string.Empty;
                 server.RunAsClient(() =>
                 {
                     using (var id = WindowsIdentity.GetCurrent())
                     {
-                        result = id.Name ?? string.Empty;
+                        sid = id.User?.Value ?? string.Empty;
                     }
                 });
-                return result;
+                return sid;
             }
             catch
             {

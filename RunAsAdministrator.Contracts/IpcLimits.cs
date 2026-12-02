@@ -19,6 +19,9 @@ namespace RunAsAdministrator.Contracts
         /// <summary>Máximo de bytes por trama de administración.</summary>
         public const int AdminMaxMessageSize = 1024 * 1024; // 1 MiB
 
+        /// <summary>Máximo de bytes por trama del pipe legacy (compatibilidad).</summary>
+        public const int LegacyMaxMessageSize = 1024 * 1024; // 1 MiB
+
         /// <summary>Número máximo de conexiones concurrentes para elevación.</summary>
         public const int MaxConcurrentElevationConnections = 8;
 

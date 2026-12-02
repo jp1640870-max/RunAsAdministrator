@@ -18,7 +18,7 @@ namespace RunAsAdministrator.Core
             AllowTrailingCommas = true
         };
 
-        public static bool TrySaveSigned(PolicyDocument doc, out string reason)
+        public static bool TrySaveSigned(PolicyDocument doc, out string reason, string actorSid = "")
         {
             reason = string.Empty;
             try
@@ -39,6 +39,17 @@ namespace RunAsAdministrator.Core
                 string json = JsonSerializer.Serialize(doc, JsonOptions);
                 File.WriteAllText(AppPaths.PolicyPath, json);
                 ProtectedPaths.HardenPolicyFile();
+                if (string.IsNullOrWhiteSpace(actorSid))
+                {
+                    try
+                    {
+                        using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
+                            actorSid = identity.User?.Value ?? string.Empty;
+                    }
+                    catch { }
+                }
+                string details = $"policyId={doc.PolicyId} version={doc.PolicyVersion} apps={doc.Apps?.Count ?? 0}";
+                Telemetry.Record("policy_saved", string.Empty, string.Empty, actorSid, string.Empty, details);
                 AppLog.Logger.Information("Política firmada guardada: {Path} ({Count} apps)", AppPaths.PolicyPath, doc.Apps?.Count ?? 0);
                 return true;
             }

@@ -19,7 +19,7 @@ namespace RunAsAdministrator.Contracts
         public string Operation { get; set; } = string.Empty;
 
         [JsonPropertyName("payload")]
-        public object Payload { get; set; }
+        public JsonElement Payload { get; set; }
 
         [JsonPropertyName("error")]
         public IpcError? Error { get; set; }
@@ -28,9 +28,9 @@ namespace RunAsAdministrator.Contracts
         {
             return new IpcEnvelope
             {
-                Operation = operation,
+                Operation = operation ?? string.Empty,
                 RequestId = Guid.NewGuid().ToString("N"),
-                Payload = payload
+                Payload = JsonSerializer.SerializeToElement(payload)
             };
         }
 
@@ -38,8 +38,8 @@ namespace RunAsAdministrator.Contracts
         {
             return new IpcEnvelope
             {
-                RequestId = requestId,
-                Payload = payload
+                RequestId = requestId ?? string.Empty,
+                Payload = JsonSerializer.SerializeToElement(payload)
             };
         }
 
@@ -47,8 +47,8 @@ namespace RunAsAdministrator.Contracts
         {
             return new IpcEnvelope
             {
-                RequestId = requestId,
-                Error = new IpcError { Code = code, Message = message }
+                RequestId = requestId ?? string.Empty,
+                Error = new IpcError { Code = code, Message = message ?? string.Empty }
             };
         }
     }

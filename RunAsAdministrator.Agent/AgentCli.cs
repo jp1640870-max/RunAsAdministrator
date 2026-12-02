@@ -69,6 +69,13 @@ namespace RunAsAdministrator.Agent
                         return ConfigureSecurity();
                     case "--status":
                         return Status();
+                    case "--audit-list":
+                        return AuditList(args.Length > 1 ? args[1] : null, args.Length > 2 ? args[2] : null);
+                    case "--audit-export":
+                        if (args.Length < 2) { Console.Error.WriteLine("Uso: --audit-export <destino.csv>"); return 1; }
+                        return AuditExport(args[1]);
+                    case "--audit-alerts":
+                        return AuditAlerts();
                     case "--pipe-foreground":
                         return PipeForeground();
                     case "--check":
@@ -92,7 +99,8 @@ namespace RunAsAdministrator.Agent
             Console.Error.WriteLine("Uso: RunAsAdministrator.Agent.exe <modo> [opciones]");
             Console.Error.WriteLine("Modos: --service, --run, --shim, --install-service, --uninstall-service,");
             Console.Error.WriteLine("       --gen-keypair, --sign-policy, --verify-policy, --apply-ifeo,");
-            Console.Error.WriteLine("       --remove-ifeo, --configure-security, --status, --pipe-foreground, --check");
+            Console.Error.WriteLine("       --remove-ifeo, --configure-security, --status, --pipe-foreground, --check,");
+            Console.Error.WriteLine("       --audit-list [offset] [limit], --audit-export <destino.csv>, --audit-alerts");
         }
 
         private static void AttachParentConsole()
@@ -161,7 +169,13 @@ namespace RunAsAdministrator.Agent
                 if (install)
                 {
                     Core.ProtectedPaths.EnsureDirectories();
-                    int rc = RunSc($"create RunAsAdministratorService binPath= {binPath} start= auto DisplayName= \"RunAs Administrator Elevate Service\"");
+                    int rc = RunScArgs(new[]
+                    {
+                        "create", "RunAsAdministratorService",
+                        "binPath=", binPath,
+                        "start=", "auto",
+                        "DisplayName=", "RunAs Administrator Elevate Service"
+                    });
                     if (rc != 0) { Console.Error.WriteLine("sc create devolvió " + rc + " (¿ya existe? ¿admin?)"); return rc; }
                     RunSc("description RunAsAdministratorService \"Whitelist elevate service (RunAsAdministrator).\"");
                     rc = RunSc("start RunAsAdministratorService");
@@ -194,6 +208,28 @@ namespace RunAsAdministrator.Agent
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
+            return RunScProcess(psi);
+        }
+
+        private static int RunScArgs(string[] arguments)
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "sc.exe",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            foreach (string argument in arguments)
+            {
+                psi.ArgumentList.Add(argument);
+            }
+            return RunScProcess(psi);
+        }
+
+        private static int RunScProcess(ProcessStartInfo psi)
+        {
             using (var p = Process.Start(psi))
             {
                 string outp = p.StandardOutput.ReadToEnd();
@@ -245,6 +281,16 @@ namespace RunAsAdministrator.Agent
                         Core.ProtectedPaths.HardenPolicyFile();
                 }
                 catch { /* la ruta puede no ser la política canónica */ }
+
+                string actorSid = string.Empty;
+                try
+                {
+                    using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
+                        actorSid = identity.User?.Value ?? string.Empty;
+                }
+                catch { }
+                Core.Telemetry.Record("policy_saved", string.Empty, string.Empty, actorSid, string.Empty,
+                    $"policyId={doc.PolicyId} version={doc.PolicyVersion} apps={doc.Apps?.Count ?? 0}");
                 Console.WriteLine("Política firmada: " + path);
                 return 0;
             }
@@ -337,14 +383,26 @@ namespace RunAsAdministrator.Agent
                 return 1;
             }
 
-            string caller;
-            try { using (var w = System.Security.Principal.WindowsIdentity.GetCurrent()) caller = w.Name; }
-            catch { caller = Environment.UserDomainName + "\\" + Environment.UserName; }
+            string callerSid;
+            string callerName;
+            try
+            {
+                using (var w = System.Security.Principal.WindowsIdentity.GetCurrent())
+                {
+                    callerSid = w.User?.Value ?? string.Empty;
+                    callerName = w.Name ?? string.Empty;
+                }
+            }
+            catch
+            {
+                callerSid = string.Empty;
+                callerName = Environment.UserDomainName + "\\" + Environment.UserName;
+            }
 
-            var vr = Core.PolicyValidator.Validate(app, args, caller);
+            var vr = Core.PolicyValidator.Validate(app, args, callerSid);
             Console.WriteLine("App      : " + app.Name + " (" + app.Id + ")");
             Console.WriteLine("Ruta     : " + app.Path);
-            Console.WriteLine("Caller   : " + caller);
+            Console.WriteLine("Caller   : " + callerName + " [" + callerSid + "]");
             Console.WriteLine("Args     : " + (string.IsNullOrEmpty(args)
                 ? "(vacío)"
                 : $"<{args.Length} chars, sha256={ShortHash(args)}>"));
@@ -378,6 +436,52 @@ namespace RunAsAdministrator.Agent
             Console.WriteLine("  Audit   : " + AppPaths.AuditPath);
             Console.WriteLine("  State   : " + AppPaths.StatePath);
             Console.WriteLine("  Policy  : " + AppPaths.PolicyPath + " (Users: lectura)");
+            return 0;
+        }
+
+        private static int AuditList(string offsetText, string limitText)
+        {
+            Core.AdminGuard.RequireAdmin("consultar la auditoría local");
+            int offset = 0;
+            int limit = 100;
+            if (!string.IsNullOrWhiteSpace(offsetText)) int.TryParse(offsetText, out offset);
+            if (!string.IsNullOrWhiteSpace(limitText)) int.TryParse(limitText, out limit);
+
+            var page = Core.AuditStore.ReadPage(offset, limit);
+            Console.WriteLine($"Auditoría: {page.Items.Count} de {page.Total} evento(s) (offset {page.Offset}, limit {page.Limit})");
+            foreach (var item in page.Items)
+            {
+                Console.WriteLine($"{item.Timestamp} | {item.Action} | {item.AppId} | {item.AppName} | {item.CallerSid}{item.CallerAccount} | {item.Details}");
+            }
+            return 0;
+        }
+
+        private static int AuditExport(string destination)
+        {
+            Core.AdminGuard.RequireAdmin("exportar la auditoría local");
+            string full;
+            try { full = Path.GetFullPath(destination); }
+            catch (Exception ex) { Console.Error.WriteLine("Ruta inválida: " + ex.Message); return 1; }
+
+            string csv = Core.AuditStore.ExportCsv();
+            File.WriteAllText(full, csv, new System.Text.UTF8Encoding(false));
+            Console.WriteLine("Auditoría exportada: " + full);
+            return 0;
+        }
+
+        private static int AuditAlerts()
+        {
+            Core.AdminGuard.RequireAdmin("consultar alertas de auditoría");
+            var alerts = Core.AuditStore.GetAlerts();
+            if (alerts.Count == 0)
+            {
+                Console.WriteLine("Sin alertas locales.");
+                return 0;
+            }
+            foreach (var alert in alerts)
+            {
+                Console.WriteLine($"[{alert.Code}] {alert.Message}: {alert.Count}");
+            }
             return 0;
         }
 
