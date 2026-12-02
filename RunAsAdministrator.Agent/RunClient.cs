@@ -1,7 +1,8 @@
 using System;
-using System.IO;
 using System.IO.Pipes;
 using System.Text;
+using System.Threading.Tasks;
+using RunAsAdministrator.Contracts;
 
 namespace RunAsAdministrator.Client
 {
@@ -28,7 +29,7 @@ namespace RunAsAdministrator.Client
         public static int RunByPath(string exePath, string args)
         {
             // Resolver path -> appId usando la política verificada
-            if (!Core.PolicyStore.TryLoadVerified(out Core.PolicyDocument doc, out string polReason))
+            if (!Core.PolicyReader.TryLoadVerified(out Core.PolicyDocument doc, out string polReason))
             {
                 Console.Error.WriteLine("Política inválida: " + polReason);
                 return 1;
@@ -49,22 +50,45 @@ namespace RunAsAdministrator.Client
 
         private static int SendAndReport(string appId, string args)
         {
-            string caller = WindowsIdentityCompat();
             try
             {
-                using (var pipe = new NamedPipeClientStream(".", Service.PipeProtocol.PipeName, PipeDirection.InOut))
+                using (var pipe = new NamedPipeClientStream(".", PipeNames.ElevationPipe, PipeDirection.InOut))
                 {
-                    pipe.Connect(3000);
-                    var request = new Service.PipeRequest { AppId = appId, Args = args ?? string.Empty, Caller = caller };
-                    Service.PipeProtocol.WriteMessage(pipe, Service.PipeResponse.Serialize(request));
+                    pipe.Connect(IpcLimits.ConnectionTimeoutMs);
 
-                    string respJson = Service.PipeProtocol.ReadMessage(pipe);
-                    var resp = Service.PipeResponse.Deserialize(respJson);
+                    var request = new ElevationRequest { AppId = appId, Args = args ?? string.Empty };
+                    var envelope = IpcEnvelope.CreateRequest("elevate", request);
+                    string json = System.Text.Json.JsonSerializer.Serialize(envelope);
+
+                    // Enviar petición
+                    byte[] payload = Encoding.UTF8.GetBytes(json);
+                    byte[] len = BitConverter.GetBytes(payload.Length);
+                    pipe.Write(len, 0, len.Length);
+                    if (payload.Length > 0) 
+                        pipe.Write(payload, 0, payload.Length);
+                    pipe.Flush();
+
+                    // Recibir respuesta
+                    byte[] lenBuf = new byte[4];
+                    int read = pipe.Read(lenBuf, 0, lenBuf.Length);
+                    if (read <= 0) return 1;
+
+                    int len = BitConverter.ToInt32(lenBuf, 0);
+                    if (len < 0 || len > IpcLimits.ElevationMaxMessageSize) return 1;
+                    
+                    byte[] responsePayload = new byte[len];
+                    read = pipe.Read(responsePayload, 0, responsePayload.Length);
+                    if (read <= 0) return 1;
+
+                    string respJson = Encoding.UTF8.GetString(responsePayload);
+                    var resp = System.Text.Json.JsonSerializer.Deserialize<PipeResponse>(respJson);
+
                     if (resp != null && resp.Ok)
                     {
                         Console.WriteLine($"Elevado OK: {resp.AppName} ({appId})");
                         return 0;
                     }
+                    
                     Console.Error.WriteLine("Denegado: " + (resp?.Reason ?? "sin respuesta"));
                     return 1;
                 }
@@ -73,21 +97,6 @@ namespace RunAsAdministrator.Client
             {
                 Console.Error.WriteLine("No se pudo contactar al servicio: " + ex.Message);
                 return 1;
-            }
-        }
-
-        private static string WindowsIdentityCompat()
-        {
-            try
-            {
-                using (var id = System.Security.Principal.WindowsIdentity.GetCurrent())
-                {
-                    return id.Name ?? string.Empty;
-                }
-            }
-            catch
-            {
-                return Environment.UserDomainName + "\\" + Environment.UserName;
             }
         }
     }

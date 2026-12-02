@@ -70,12 +70,12 @@ namespace RunAsAdministrator.Core
                     key.SetValue("Debugger", $"\"{launcherExe}\" --shim", RegistryValueKind.String);
                 }
                 TrackRegistered(imageName, add: true);
-                GlobalVars.Loggi.Information("IFEO registrado: {Image} -> shim", imageName);
+                AppLog.Logger.Information("IFEO registrado: {Image} -> shim", imageName);
                 return true;
             }
             catch (Exception ex)
             {
-                GlobalVars.Loggi.Warning(ex, "No se pudo registrar IFEO para {Image}: {Message}", imageName, ex.Message);
+                AppLog.Logger.Warning(ex, "No se pudo registrar IFEO para {Image}: {Message}", imageName, ex.Message);
                 return false;
             }
         }
@@ -94,12 +94,12 @@ namespace RunAsAdministrator.Core
                         key.DeleteValue("Debugger", throwOnMissingValue: false);
                 }
                 TrackRegistered(imageName, add: false);
-                GlobalVars.Loggi.Information("IFEO eliminado: {Image}", imageName);
+                AppLog.Logger.Information("IFEO eliminado: {Image}", imageName);
                 return true;
             }
             catch (Exception ex)
             {
-                GlobalVars.Loggi.Warning(ex, "No se pudo quitar IFEO para {Image}: {Message}", imageName, ex.Message);
+                AppLog.Logger.Warning(ex, "No se pudo quitar IFEO para {Image}: {Message}", imageName, ex.Message);
                 return false;
             }
         }
@@ -188,7 +188,7 @@ namespace RunAsAdministrator.Core
                         }
                         catch (Exception ex)
                         {
-                            GlobalVars.Loggi.Error(ex, "No se pudo restaurar IFEO para {Image}: {Message}", imageName, ex.Message);
+                            AppLog.Logger.Error(ex, "No se pudo restaurar IFEO para {Image}: {Message}", imageName, ex.Message);
                         }
                     }
 
@@ -205,7 +205,7 @@ namespace RunAsAdministrator.Core
         {
             try
             {
-                string path = GlobalVars.IfeoTrackedPath;
+                string path = AppPaths.IfeoTrackedPath;
                 ProtectedPaths.EnsureStateDirectory();
                 // El listado de enrutados es entrada de confianza para borrar IFEO:
                 // cerrar una ACL heredada antes de leerlo.
@@ -229,7 +229,7 @@ namespace RunAsAdministrator.Core
             var list = new System.Collections.Generic.List<string>();
             try
             {
-                string path = GlobalVars.IfeoTrackedPath;
+                string path = AppPaths.IfeoTrackedPath;
                 if (System.IO.File.Exists(path))
                 {
                     ProtectedPaths.EnsureStateDirectory();

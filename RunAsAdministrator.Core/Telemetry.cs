@@ -21,7 +21,7 @@ namespace RunAsAdministrator.Core
 
             // 1) Log estructurado (Serilog -> LiteDB, visible en LogViewer).
             // Nunca se escriben argumentos en claro: pueden contener secretos.
-            GlobalVars.Loggi.Information(
+            AppLog.Logger.Information(
                 "Telemetry {Action}: app={AppId} ({AppName}) caller={Caller} argsHash={ArgsHash} details={Details}",
                 action, appId, appName, caller, argsHash, details);
 
@@ -43,14 +43,14 @@ namespace RunAsAdministrator.Core
                 {
                     ProtectedPaths.EnsureAuditDirectory();
                     // Cerrar una ACL heredada antes de anexar (evita manipulación previa).
-                    ProtectedPaths.HardenFile(GlobalVars.TelemetryPath, allowUsersRead: false);
-                    File.AppendAllText(GlobalVars.TelemetryPath, line + Environment.NewLine);
-                    ProtectedPaths.HardenFile(GlobalVars.TelemetryPath, allowUsersRead: false);
+                    ProtectedPaths.HardenFile(AppPaths.TelemetryPath, allowUsersRead: false);
+                    File.AppendAllText(AppPaths.TelemetryPath, line + Environment.NewLine);
+                    ProtectedPaths.HardenFile(AppPaths.TelemetryPath, allowUsersRead: false);
                 }
             }
             catch (Exception ex)
             {
-                GlobalVars.Loggi.Warning(ex, "No se pudo escribir telemetry.jsonl: {Message}", ex.Message);
+                AppLog.Logger.Warning(ex, "No se pudo escribir telemetry.jsonl: {Message}", ex.Message);
             }
         }
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace RunAsAdministrator.Core
+namespace RunAsAdministrator.Contracts
 {
     /// <summary>
     /// Modelo de la política firmada de whitelist (B1).

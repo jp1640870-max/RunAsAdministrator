@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace RunAsAdministrator.Service
+namespace RunAsAdministrator.Contracts
 {
     /// <summary>
     /// Mensaje del protocolo de named pipe entre el cliente (CLI/shim) y el servicio.

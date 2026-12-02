@@ -28,7 +28,7 @@ namespace RunAsAdministrator.Views
         private void LoadPolicy()
         {
             _rows.Clear();
-            if (PolicyStore.TryLoadVerified(out PolicyDocument doc, out string reason))
+            if (PolicyReader.TryLoadVerified(out PolicyDocument doc, out string reason))
             {
                 _doc = doc;
                 PolicyStatusText.Text = $"VÁLIDA ✓  (policyId {_doc.PolicyId}, {_doc.Apps.Count} apps, issuedBy {_doc.IssuedBy})";

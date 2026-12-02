@@ -53,11 +53,11 @@ namespace RunAsAdministrator.Core
         /// <summary>Crea y endurece todos los directorios/archivos conocidos.</summary>
         public static void EnsureDirectories()
         {
-            EnsureDirectory(GlobalVars.ProgramDataAppPath, allowUsersRead: true);
-            EnsureDirectory(GlobalVars.ConfigPath, allowUsersRead: false);
-            EnsureDirectory(GlobalVars.LogsPath, allowUsersRead: false);
-            EnsureDirectory(GlobalVars.AuditPath, allowUsersRead: false);
-            EnsureDirectory(GlobalVars.StatePath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.ProgramDataAppPath, allowUsersRead: true);
+            EnsureDirectory(AppPaths.ConfigPath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.LogsPath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.AuditPath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.StatePath, allowUsersRead: false);
 
             MigrateLegacyPublicData();
             HardenKnownFiles();
@@ -65,28 +65,28 @@ namespace RunAsAdministrator.Core
 
         public static void EnsureConfigDirectory()
         {
-            EnsureDirectory(GlobalVars.ConfigPath, allowUsersRead: false);
-            HardenFilesIn(GlobalVars.ConfigPath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.ConfigPath, allowUsersRead: false);
+            HardenFilesIn(AppPaths.ConfigPath, allowUsersRead: false);
         }
 
         public static void EnsureLogsDirectory()
         {
-            EnsureDirectory(GlobalVars.LogsPath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.LogsPath, allowUsersRead: false);
         }
 
         public static void EnsureAuditDirectory()
         {
-            EnsureDirectory(GlobalVars.AuditPath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.AuditPath, allowUsersRead: false);
         }
 
         public static void EnsureStateDirectory()
         {
-            EnsureDirectory(GlobalVars.StatePath, allowUsersRead: false);
+            EnsureDirectory(AppPaths.StatePath, allowUsersRead: false);
         }
 
         public static void HardenPolicyFile()
         {
-            HardenFile(GlobalVars.PolicyPath, allowUsersRead: true);
+            HardenFile(AppPaths.PolicyPath, allowUsersRead: true);
         }
 
         /// <summary>
@@ -132,7 +132,7 @@ namespace RunAsAdministrator.Core
         {
             var candidates = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            try { candidates.Add(GlobalVars.PublicDocumentsWithAssemblyName); }
+            try { candidates.Add(AppPaths.PublicDocumentsWithAssemblyName); }
             catch { }
 
             try
@@ -163,7 +163,7 @@ namespace RunAsAdministrator.Core
                     try
                     {
                         ThrowIfReparsePoint(file);
-                        string dest = Path.Combine(GlobalVars.LogsPath, Path.GetFileName(file));
+                        string dest = Path.Combine(AppPaths.LogsPath, Path.GetFileName(file));
                         if (!File.Exists(dest))
                         {
                             File.Copy(file, dest, overwrite: false);
@@ -176,12 +176,12 @@ namespace RunAsAdministrator.Core
                 }
 
                 string oldSettings = Path.Combine(legacy, "Settings.json");
-                if (File.Exists(oldSettings) && !File.Exists(GlobalVars.SettingsPath))
+                if (File.Exists(oldSettings) && !File.Exists(AppPaths.SettingsPath))
                 {
                     try
                     {
                         ThrowIfReparsePoint(oldSettings);
-                        File.Move(oldSettings, GlobalVars.SettingsPath);
+                        File.Move(oldSettings, AppPaths.SettingsPath);
                     }
                     catch { /* se cierra el acceso abajo */ }
                 }
@@ -200,16 +200,16 @@ namespace RunAsAdministrator.Core
         private static void HardenKnownFiles()
         {
             // Archivos del directorio raíz: policy.json es el único legible por Users.
-            foreach (string file in Directory.GetFiles(GlobalVars.ProgramDataAppPath))
+            foreach (string file in Directory.GetFiles(AppPaths.ProgramDataAppPath))
             {
-                bool isPolicy = string.Equals(file, GlobalVars.PolicyPath, StringComparison.OrdinalIgnoreCase);
+                bool isPolicy = string.Equals(file, AppPaths.PolicyPath, StringComparison.OrdinalIgnoreCase);
                 HardenFile(file, allowUsersRead: isPolicy);
             }
 
-            HardenFilesIn(GlobalVars.ConfigPath, allowUsersRead: false);
-            HardenFilesIn(GlobalVars.LogsPath, allowUsersRead: false);
-            HardenFilesIn(GlobalVars.AuditPath, allowUsersRead: false);
-            HardenFilesIn(GlobalVars.StatePath, allowUsersRead: false);
+            HardenFilesIn(AppPaths.ConfigPath, allowUsersRead: false);
+            HardenFilesIn(AppPaths.LogsPath, allowUsersRead: false);
+            HardenFilesIn(AppPaths.AuditPath, allowUsersRead: false);
+            HardenFilesIn(AppPaths.StatePath, allowUsersRead: false);
         }
 
         private static void HardenFilesIn(string directory, bool allowUsersRead)

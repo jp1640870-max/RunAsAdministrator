@@ -5,6 +5,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
+using RunAsAdministrator.Core;
 
 namespace RunAsAdministrator.Service
 {
@@ -78,7 +79,7 @@ namespace RunAsAdministrator.Service
                 catch (OperationCanceledException) { /* shutdown */ }
                 catch (Exception ex)
                 {
-                    GlobalVars.Loggi.Error(ex, "PipeServer error: {Message}", ex.Message);
+                    AppLog.Logger.Error(ex, "PipeServer error: {Message}", ex.Message);
                     Thread.Sleep(500);
                 }
             }

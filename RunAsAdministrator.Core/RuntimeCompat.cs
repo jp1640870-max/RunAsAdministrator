@@ -12,7 +12,7 @@ namespace RunAsAdministrator.Core
     /// </summary>
     public static class RuntimeCompat
     {
-        private static string StatePath => GlobalVars.RuntimeCompatPath;
+        private static string StatePath => AppPaths.RuntimeCompatPath;
         private static readonly object FileLock = new object();
 
         private static Dictionary<string, CompatEntry> Load()
@@ -47,7 +47,7 @@ namespace RunAsAdministrator.Core
                 catch (Exception ex)
                 {
                     // El badge es informativo: no debe tumbar una elevación.
-                    GlobalVars.Loggi.Warning(ex, "No se pudo guardar runtime-compat: {Message}", ex.Message);
+                    AppLog.Logger.Warning(ex, "No se pudo guardar runtime-compat: {Message}", ex.Message);
                 }
             }
         }
