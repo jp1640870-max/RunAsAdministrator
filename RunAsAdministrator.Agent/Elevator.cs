@@ -26,7 +26,7 @@ namespace RunAsAdministrator.Core
             if (!PolicyReader.TryLoadVerified(out PolicyDocument doc, out string polReason))
             {
                 reason = "Política inválida: " + polReason;
-                Telemetry.Record("deny_policy", appId, string.Empty, caller, args, polReason);
+                Telemetry.Record("deny_policy", appId, string.Empty, callerSid, args, polReason);
                 return false;
             }
 
@@ -34,14 +34,14 @@ namespace RunAsAdministrator.Core
             if (app == null)
             {
                 reason = "App no está en la whitelist: " + appId;
-                Telemetry.Record("deny_not_whitelisted", appId, string.Empty, caller, args, "appId no encontrado en política");
+                Telemetry.Record("deny_not_whitelisted", appId, string.Empty, callerSid, args, "appId no encontrado en política");
                 return false;
             }
 
-            return ElevateApp(app, args, caller, out reason);
+            return ElevateApp(app, args, callerSid, out reason);
         }
 
-        /// <summary>Valida (B2) y lanza una app ya resolvida de la política.</summary>
+        /// <summary>Valida (B2) y lanza una app ya resuelta de la política.</summary>
         public static bool ElevateApp(PolicyApp app, string args, string callerSid, out string reason)
         {
             reason = string.Empty;
@@ -50,72 +50,85 @@ namespace RunAsAdministrator.Core
             if (RuntimeCompat.IsIncompatible(app.Id))
             {
                 reason = "App marcada como NO COMPATIBLE (runtime): " + RuntimeCompat.GetReason(app.Id);
-                Telemetry.Record("deny_incompatible", app.Id, app.Name, caller, args, reason);
+                Telemetry.Record("deny_incompatible", app.Id, app.Name, callerSid, args, reason);
                 return false;
             }
 
-            // 2. Validación B2 (ruta, hash, args, usuario)
-            ValidationResult vr = PolicyValidator.Validate(app, args, callerSid);
-            if (!vr.Allowed)
+            // 2. Abrir el ejecutable y mantener el handle durante validación y
+            // lanzamiento. Reduce la ventana TOCTOU: no se puede reemplazar el
+            // archivo entre el hash y CreateProcess.
+            using (ExecutableLease lease = ExecutableLease.OpenRead(app.Path, app.Sha256))
             {
-                Telemetry.Record(vr.TelemetryAction, app.Id, app.Name, caller, args, vr.Reason);
-                reason = vr.Reason;
-                return false;
-            }
-
-            // 3. Cargar credenciales de elevación (DPAPI LocalMachine)
-            if (!ServiceCredentials.TryLoad(out string dom, out string user, out SecureString pw, out string credReason))
-            {
-                reason = credReason;
-                Telemetry.Record("error_creds", app.Id, app.Name, caller, args, credReason);
-                return false;
-            }
-
-            try
-            {
-                var template = new ProcessStartInfo
+                if (lease == null)
                 {
-                    Domain = dom,
-                    UserName = user,
-                    Password = pw,
-                    LoadUserProfile = true
-                };
-
-                AppLog.Logger.Information("Elevando {App} ({Path}) como {Domain}\\{User} para {Caller}", app.Name, app.Path, dom, user, caller);
-
-                // Lanzar puenteando IFEO para evitar recursión (ver IfeoHelper).
-                Process p = IfeoHelper.LaunchBypassingIfeo(app.Path, args ?? string.Empty, template, out string launchError);
-                if (p != null)
-                {
-                    Telemetry.Record("elevate_ok", app.Id, app.Name, caller, args, "proceso iniciado PID " + p.Id);
-                    reason = "OK";
-                    p.Dispose();
-                    return true;
+                    reason = "No se pudo abrir/verificar el ejecutable para elevarlo.";
+                    Telemetry.Record("deny_hash", app.Id, app.Name, callerSid, args, reason);
+                    return false;
                 }
 
-                reason = string.IsNullOrEmpty(launchError) ? "No se pudo iniciar el proceso" : launchError;
-                Telemetry.Record("error_start", app.Id, app.Name, caller, args, reason);
-                return false;
-            }
-            catch (Win32Exception win32)
-            {
-                // B5: código 740 = ERROR_ELEVATION_REQUIRED / fallo de compatibilidad frecuente
-                reason = "Win32 " + win32.NativeErrorCode + ": " + win32.Message;
-                if (win32.NativeErrorCode == 740 || win32.NativeErrorCode == 2)
+                // 3. Validación B2 (ruta, hash, args, usuario)
+                ValidationResult vr = PolicyValidator.Validate(app, args, callerSid);
+                if (!vr.Allowed)
                 {
-                    Telemetry.MarkIncompatible(app.Id, app.Name, reason);
+                    Telemetry.Record(vr.TelemetryAction, app.Id, app.Name, callerSid, args, vr.Reason);
+                    reason = vr.Reason;
+                    return false;
                 }
-                else
+
+                // 4. Cargar credenciales de elevación (DPAPI LocalMachine)
+                if (!ServiceCredentials.TryLoad(out string dom, out string user, out SecureString pw, out string credReason))
                 {
-                    Telemetry.Record("error_start", app.Id, app.Name, caller, args, reason);
+                    reason = credReason;
+                    Telemetry.Record("error_creds", app.Id, app.Name, callerSid, args, credReason);
+                    return false;
                 }
-                return false;
-            }
-            catch (Exception ex)
-            {
-                reason = ex.Message;
-                Telemetry.Record("error_start", app.Id, app.Name, caller, args, ex.Message);
-                return false;
+
+                try
+                {
+                    var template = new ProcessStartInfo
+                    {
+                        Domain = dom,
+                        UserName = user,
+                        Password = pw,
+                        LoadUserProfile = true
+                    };
+
+                    AppLog.Logger.Information("Elevando {App} ({Path}) como {Domain}\\{User} para {CallerSid}", app.Name, app.Path, dom, user, callerSid);
+
+                    // Lanzar puenteando IFEO para evitar recursión (ver IfeoHelper).
+                    Process p = IfeoHelper.LaunchBypassingIfeo(app.Path, args ?? string.Empty, template, out string launchError);
+                    if (p != null)
+                    {
+                        Telemetry.Record("elevate_ok", app.Id, app.Name, callerSid, args, "proceso iniciado PID " + p.Id);
+                        reason = "OK";
+                        p.Dispose();
+                        return true;
+                    }
+
+                    reason = string.IsNullOrEmpty(launchError) ? "No se pudo iniciar el proceso" : launchError;
+                    Telemetry.Record("error_start", app.Id, app.Name, callerSid, args, reason);
+                    return false;
+                }
+                catch (Win32Exception win32)
+                {
+                    // B5: código 740 = ERROR_ELEVATION_REQUIRED / fallo de compatibilidad frecuente
+                    reason = "Win32 " + win32.NativeErrorCode + ": " + win32.Message;
+                    if (win32.NativeErrorCode == 740 || win32.NativeErrorCode == 2)
+                    {
+                        Telemetry.MarkIncompatible(app.Id, app.Name, reason);
+                    }
+                    else
+                    {
+                        Telemetry.Record("error_start", app.Id, app.Name, callerSid, args, reason);
+                    }
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    reason = ex.Message;
+                    Telemetry.Record("error_start", app.Id, app.Name, callerSid, args, ex.Message);
+                    return false;
+                }
             }
         }
     }

@@ -65,7 +65,7 @@ namespace RunAsAdministrator.Contracts
             byte[] lenBuf = ReadExact(stream, 4);
             if (lenBuf == null) return null;
             int len = BitConverter.ToInt32(lenBuf, 0);
-            if (len < 0 || len > 64 * 1024 * 1024) return null; // límite de seguridad
+            if (len < 0 || len > IpcLimits.LegacyMaxMessageSize) return null; // límite de seguridad
             if (len == 0) return string.Empty;
             byte[] payload = ReadExact(stream, len);
             return payload == null ? null : Encoding.UTF8.GetString(payload);

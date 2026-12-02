@@ -67,6 +67,17 @@ namespace RunAsAdministrator.Service
                                 AppId = request.AppId
                             };
                         }
+                        else if (string.IsNullOrWhiteSpace(request.AppId)
+                                 || request.AppId.Length > IpcLimits.MaxAppIdLength
+                                 || (request.Args ?? string.Empty).Length > IpcLimits.MaxArgsLength)
+                        {
+                            response = new PipeResponse
+                            {
+                                Ok = false,
+                                Reason = "Solicitud fuera de los límites permitidos.",
+                                AppId = request.AppId
+                            };
+                        }
                         else
                         {
                             request.Caller = caller;
@@ -126,7 +137,7 @@ namespace RunAsAdministrator.Service
                 {
                     using (var id = WindowsIdentity.GetCurrent())
                     {
-                        result = id.Name ?? string.Empty;
+                        result = id.User?.Value ?? string.Empty;
                     }
                 });
                 return result;

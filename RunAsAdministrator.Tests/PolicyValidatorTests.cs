@@ -30,28 +30,31 @@ namespace RunAsAdministrator.Tests
             Assert.Contains("regex", reason, StringComparison.OrdinalIgnoreCase);
         }
 
-        [Fact]
-        public void VerifyUser_Acepta_Coincidencia_Completa_Con_Dominio()
-        {
-            var users = new List<string> { "DOM\\alice" };
+        private const string UserSid = "S-1-5-21-1004336348-1177238915-682003330-1001";
+        private const string OtherSid = "S-1-5-21-1004336348-1177238915-682003330-1002";
 
-            Assert.True(PolicyValidator.VerifyUser(users, "DOM\\alice", out _));
-            Assert.False(PolicyValidator.VerifyUser(users, "OTRO\\alice", out _));
+        [Fact]
+        public void VerifyUserSid_Acepta_Coincidencia_Exacta()
+        {
+            var users = new List<string> { UserSid };
+
+            Assert.True(PolicyValidator.VerifyUserSid(users, UserSid, out _));
+            Assert.False(PolicyValidator.VerifyUserSid(users, OtherSid, out _));
         }
 
         [Fact]
-        public void VerifyUser_Acepta_Nombre_Sin_Dominio()
+        public void VerifyUserSid_Rechaza_Sid_Desconocido()
         {
-            var users = new List<string> { "alice" };
+            var users = new List<string> { UserSid };
 
-            Assert.True(PolicyValidator.VerifyUser(users, "DOM\\alice", out _));
-            Assert.False(PolicyValidator.VerifyUser(users, "DOM\\bob", out _));
+            Assert.False(PolicyValidator.VerifyUserSid(users, string.Empty, out string reason));
+            Assert.Contains("SID", reason, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]
-        public void VerifyUser_Rechaza_Lista_Vacia()
+        public void VerifyUserSid_Rechaza_Lista_Vacia()
         {
-            Assert.False(PolicyValidator.VerifyUser(new List<string>(), "DOM\\alice", out string reason));
+            Assert.False(PolicyValidator.VerifyUserSid(new List<string>(), UserSid, out string reason));
             Assert.Contains("users", reason, StringComparison.OrdinalIgnoreCase);
         }
 

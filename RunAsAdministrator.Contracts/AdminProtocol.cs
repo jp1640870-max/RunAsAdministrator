@@ -30,6 +30,24 @@ namespace RunAsAdministrator.Contracts
 
         [JsonPropertyName("error")]
         public IpcError? Error { get; set; }
+
+        public static AdminResponse Success(object payload)
+        {
+            return new AdminResponse
+            {
+                Ok = true,
+                Payload = JsonSerializer.SerializeToElement(payload)
+            };
+        }
+
+        public static AdminResponse Fail(IpcErrorCode code, string message)
+        {
+            return new AdminResponse
+            {
+                Ok = false,
+                Error = new IpcError { Code = code, Message = message ?? string.Empty }
+            };
+        }
     }
 
     /// <summary>
@@ -123,5 +141,20 @@ namespace RunAsAdministrator.Contracts
 
         [JsonPropertyName("appCount")]
         public int AppCount { get; set; }
+    }
+
+    /// <summary>
+    /// Alerta local de auditoría. No se envía a ningún servicio externo.
+    /// </summary>
+    public class AuditAlert
+    {
+        [JsonPropertyName("code")]
+        public string Code { get; set; } = string.Empty;
+
+        [JsonPropertyName("message")]
+        public string Message { get; set; } = string.Empty;
+
+        [JsonPropertyName("count")]
+        public int Count { get; set; }
     }
 }
