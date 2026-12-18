@@ -252,10 +252,10 @@ Responde a: **"qué apps pueden elevar, para quién, desde cuándo y quién lo o
 
 ---
 
-## 7. Nota de seguridad: IFEO y EDR ([REFERENCIA EDR ELIMINADA])
+## 7. Nota de seguridad: IFEO y EDR ()
 
 - El enrutamiento por **IFEO "Debugger"** es una técnica de persistencia que los
-  EDR ([REFERENCIA EDR ELIMINADA] está desplegado) pueden **monitorizar o bloquear**.
+  EDR ( está desplegado) pueden **monitorizar o bloquear**.
 - **Antes de producción:** coordinar con Seguridad; considerar allow-list de la
   ruta/clave en el EDR.
 - **Plan B** si el EDR lo bloquea: accesos directos de TI + menú contextual, o el
